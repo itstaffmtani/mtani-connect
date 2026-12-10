@@ -2,14 +2,17 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import CancelButton from "@/components/CancelButton";
-import CopyButton from "@/components/CopyButton";
+import CopyField from "@/components/CopyField";
+import InfoRow from "@/components/InfoRow";
+import ShareMeeting from "@/components/ShareMeeting";
 import { getConfig } from "@/lib/config";
 import { getService } from "@/lib/container";
+import { buildShareMessage, prettyMeetingId, tzLabel } from "@/lib/share";
 import { dayKey, fmtDateLong, fmtRange, fmtTime } from "@/lib/time";
+import { getBaseUrl } from "@/lib/url";
 
 export const dynamic = "force-dynamic";
 
-// Halaman ini berisi rahasia di URL: jangan diindeks, jangan bocorkan lewat Referer.
 export const metadata: Metadata = { title: "Kelola jadwal", robots: { index: false, follow: false }, referrer: "no-referrer" };
 
 export default async function ManagePage({
@@ -28,7 +31,28 @@ export default async function ManagePage({
   const { booking, session } = v;
   const cancelled = booking.status === "cancelled";
   const isHost = v.role === "host";
-  const meetingIdPretty = session.zoomMeetingId.replace(/(\d{3})(\d{4})(\d+)/, "$1 $2 $3");
+  const ended = booking.endAt <= Date.now();
+  const baseUrl = await getBaseUrl();
+  const manageUrl = `${baseUrl}/manage/${token}`;
+  const detailUrl = `${baseUrl}/meetings/${booking.id}`;
+
+  const shareMessage = buildShareMessage(
+    {
+      title: booking.title,
+      startAt: booking.startAt,
+      endAt: booking.endAt,
+      organizerName: booking.organizerName,
+      contact: booking.contact,
+      joinUrl: session.joinUrl,
+      zoomMeetingId: session.zoomMeetingId,
+      passcode: session.passcode,
+      role: v.role,
+      roomName: v.roomName,
+      hostTitle: v.host.title,
+      detailUrl,
+    },
+    tz,
+  );
 
   return (
     <div className="mx-auto max-w-2xl space-y-5">
@@ -43,9 +67,10 @@ export default async function ManagePage({
             <strong>Simpan alamat halaman ini</strong> (bookmark / kirim ke diri sendiri). Hanya lewat halaman ini kamu bisa melihat
             {isHost ? " host key" : " detail room"} dan membatalkan jadwal.
           </p>
-          <div className="mt-2">
-            <CopyButton useCurrentUrl label="Salin link halaman ini" />
+          <div className="mt-3">
+            <CopyField value={manageUrl} label="Link halaman kelola" />
           </div>
+          <p className="mt-2 text-xs text-emerald-800/80">Link ini pribadi (berisi akses host key & pembatalan). Untuk grup, pakai “Bagikan ke grup” di bawah.</p>
         </div>
       )}
 
@@ -64,7 +89,7 @@ export default async function ManagePage({
                 <p className="text-sm capitalize text-slate-500">{fmtDateLong(booking.startAt, tz)}</p>
                 <h1 className="mt-0.5 text-xl font-semibold text-slate-900">{booking.title}</h1>
                 <p className="mt-1 text-sm text-slate-600">
-                  {fmtRange(booking.startAt, booking.endAt, tz)} · {booking.organizerName} ({booking.contact})
+                  {fmtRange(booking.startAt, booking.endAt, tz)} {tzLabel(tz)} · {booking.organizerName} ({booking.contact})
                 </p>
               </div>
               <span
@@ -78,46 +103,41 @@ export default async function ManagePage({
             </div>
 
             <dl className="divide-y divide-slate-100 text-sm">
-              <Row label="Link join">
-                <div className="flex items-center gap-2">
-                  <a href={session.joinUrl} target="_blank" rel="noopener noreferrer" className="min-w-0 truncate font-medium text-brand-600 hover:underline">
-                    {session.joinUrl}
-                  </a>
-                  <CopyButton value={session.joinUrl} />
-                </div>
-              </Row>
-              <Row label="Meeting ID">
-                <span className="font-mono">{meetingIdPretty}</span>
-              </Row>
+              <InfoRow label="Link join">
+                <CopyField value={session.joinUrl} label="Link join" />
+              </InfoRow>
+              <InfoRow label="Meeting ID">
+                <span className="font-mono">{prettyMeetingId(session.zoomMeetingId)}</span>
+              </InfoRow>
               {session.passcode && (
-                <Row label="Passcode">
+                <InfoRow label="Passcode">
                   <span className="font-mono">{session.passcode}</span>
-                </Row>
+                </InfoRow>
               )}
               {isHost && (
-                <Row label="Host key">
+                <InfoRow label="Host key">
                   {v.hostKey ? (
-                    <div className="flex items-center gap-2">
-                      <span className="rounded-md bg-slate-900 px-2.5 py-1 font-mono text-base tracking-[0.25em] text-white">{v.hostKey}</span>
-                      <CopyButton value={v.hostKey} />
-                    </div>
+                    <>
+                      <CopyField value={v.hostKey} label="Host key" variant="key" />
+                      <p className="mt-1 text-xs text-slate-500">Rahasia — jangan dibagikan ke grup.</p>
+                    </>
                   ) : (
                     <span className="text-amber-700">Belum dikonfigurasi admin (ZOOM_HOST_KEY). Hubungi pemegang akun.</span>
                   )}
-                </Row>
+                </InfoRow>
               )}
               {!isHost && v.roomName && (
-                <Row label="Nama room">
+                <InfoRow label="Nama room">
                   <span className="font-semibold text-slate-900">{v.roomName}</span>
-                </Row>
+                </InfoRow>
               )}
-              <Row label="Jendela meeting">
+              <InfoRow label="Jendela meeting">
                 {fmtRange(session.startAt, session.endAt, tz)}
                 {v.breakouts.length > 0 && <span className="text-slate-500"> (gabungan semua grup)</span>}
-              </Row>
+              </InfoRow>
             </dl>
 
-            <div className="flex items-center gap-2 border-t border-slate-200 p-5">
+            <div className="flex flex-col gap-2 border-t border-slate-200 p-5 sm:flex-row">
               <a
                 href={session.joinUrl}
                 target="_blank"
@@ -126,8 +146,16 @@ export default async function ManagePage({
               >
                 Join meeting ↗
               </a>
+              <Link
+                href={`/meetings/${booking.id}`}
+                className="rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-center text-sm font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                Halaman detail publik
+              </Link>
             </div>
           </section>
+
+          {!ended && <ShareMeeting message={shareMessage} title={booking.title} />}
 
           {isHost ? (
             <section className="rounded-2xl border border-slate-200 bg-white p-5 text-sm shadow-sm">
@@ -207,15 +235,6 @@ export default async function ManagePage({
           </div>
         </>
       )}
-    </div>
-  );
-}
-
-function Row({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="grid gap-1 px-5 py-3 sm:grid-cols-[130px_minmax(0,1fr)] sm:items-center sm:gap-3">
-      <dt className="text-slate-500">{label}</dt>
-      <dd className="min-w-0 text-slate-800">{children}</dd>
     </div>
   );
 }

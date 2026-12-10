@@ -57,6 +57,11 @@ export class Repo {
       .map((r) => toBooking(r as Raw));
   }
 
+  getBooking(id: string): BookingRow | null {
+    const r = this.db.prepare(`SELECT * FROM bookings WHERE id=?`).get(id) as Raw | undefined;
+    return r ? toBooking(r) : null;
+  }
+
   findBookingByTokenHash(hash: string): BookingRow | null {
     const r = this.db.prepare(`SELECT * FROM bookings WHERE manage_token_hash=?`).get(hash) as Raw | undefined;
     return r ? toBooking(r) : null;
