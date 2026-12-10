@@ -19,9 +19,26 @@ export class ZoomApiError extends Error {
     message: string,
     readonly status: number,
     readonly zoomCode?: number,
+    readonly networkCode?: string,
   ) {
     super(message);
     this.name = "ZoomApiError";
+  }
+}
+
+const TIMEOUT_MS = 15_000;
+
+async function send(fetchImpl: typeof fetch, url: string, init: RequestInit): Promise<Response> {
+  try {
+    return await fetchImpl(url, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) });
+  } catch (e) {
+    const err = e as Error & { cause?: { code?: string; message?: string } };
+    const host = new URL(url).host;
+    if (err.name === "TimeoutError" || err.name === "AbortError") {
+      throw new ZoomApiError(`Tidak ada respons dari ${host} dalam ${TIMEOUT_MS / 1000} detik`, 0, undefined, "TIMEOUT");
+    }
+    const code = err.cause?.code ?? "NETWORK";
+    throw new ZoomApiError(`Gagal terhubung ke ${host}: ${code} ${err.cause?.message ?? err.message}`, 0, undefined, code);
   }
 }
 
@@ -44,7 +61,7 @@ export class LiveZoomGateway implements ZoomGateway {
       this.tokenPromise = (async () => {
         const basic = Buffer.from(`${this.creds.clientId}:${this.creds.clientSecret}`).toString("base64");
         const url = `https://zoom.us/oauth/token?grant_type=account_credentials&account_id=${encodeURIComponent(this.creds.accountId)}`;
-        const res = await this.fetchImpl(url, { method: "POST", headers: { Authorization: `Basic ${basic}` } });
+        const res = await send(this.fetchImpl, url, { method: "POST", headers: { Authorization: `Basic ${basic}` } });
         if (!res.ok) throw new ZoomApiError(`Gagal mendapatkan token Zoom (${res.status}): ${await res.text()}`, res.status);
         const json = (await res.json()) as { access_token: string; expires_in: number };
         // Refresh 5 menit lebih awal dari kedaluwarsa.
@@ -59,7 +76,7 @@ export class LiveZoomGateway implements ZoomGateway {
 
   private async call<T>(method: string, path: string, body?: unknown, attempt = 0): Promise<T> {
     const token = await this.getToken(attempt > 0 && attempt < 2);
-    const res = await this.fetchImpl(`https://api.zoom.us/v2${path}`, {
+    const res = await send(this.fetchImpl, `https://api.zoom.us/v2${path}`, {
       method,
       headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
       body: body ? JSON.stringify(body) : undefined,
@@ -87,6 +104,10 @@ export class LiveZoomGateway implements ZoomGateway {
     return (text ? JSON.parse(text) : undefined) as T;
   }
 
+  async checkConnection(): Promise<void> {
+    await this.getToken(true);
+  }
+
   async createMeeting(payload: ZoomMeetingPayload): Promise<CreatedMeeting> {
     const r = await this.call<{ id: number | string; join_url: string; password?: string }>(
       "POST",
@@ -104,7 +125,6 @@ export class LiveZoomGateway implements ZoomGateway {
     try {
       await this.call("DELETE", `/meetings/${encodeURIComponent(meetingId)}?schedule_for_reminder=false`);
     } catch (e) {
-      // Sudah terhapus di Zoom (mis. dihapus manual) → anggap sukses (idempotent).
       if (e instanceof ZoomApiError && e.status === 404) return;
       throw e;
     }

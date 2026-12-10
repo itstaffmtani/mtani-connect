@@ -13,14 +13,22 @@ const input =
   "mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm outline-none transition placeholder:text-slate-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20";
 const label = "block text-sm font-medium text-slate-700";
 
-export default function BookingForm(props: { defaultDate: string; minDate: string; timezone: string; requireAccessCode: boolean }) {
+export default function BookingForm(props: {
+  defaultDate: string;
+  defaultStart?: string;
+  defaultEnd?: string;
+  minDate: string;
+  timezone: string;
+  requireAccessCode: boolean;
+  initialError?: string | null;
+}) {
   const router = useRouter();
   const [date, setDate] = useState(props.defaultDate);
-  const [startTime, setStartTime] = useState("09:00");
-  const [endTime, setEndTime] = useState("10:00");
+  const [startTime, setStartTime] = useState(props.defaultStart ?? "09:00");
+  const [endTime, setEndTime] = useState(props.defaultEnd ?? "10:00");
   const [preview, setPreview] = useState<Preview | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(props.initialError ?? null);
 
   // Cek ketersediaan slot secara langsung (debounce 300ms).
   useEffect(() => {
@@ -48,6 +56,10 @@ export default function BookingForm(props: { defaultDate: string; minDate: strin
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (previewProblem) {
+      setError(previewProblem);
+      return;
+    }
     setError(null);
     setSubmitting(true);
     const fd = new FormData(e.currentTarget);
@@ -56,20 +68,36 @@ export default function BookingForm(props: { defaultDate: string; minDate: strin
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(Object.fromEntries(fd.entries())),
+        // Jangan biarkan tombol menggantung selamanya bila server/Zoom tidak merespons.
+        signal: AbortSignal.timeout(45_000),
       });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error ?? "Gagal menyimpan jadwal");
+      const text = await res.text();
+      let json: { error?: string; manageUrl?: string } = {};
+      try {
+        json = JSON.parse(text);
+      } catch {
+        throw new Error(`Server membalas respons yang tidak terduga (HTTP ${res.status}). Cek log terminal server.`);
+      }
+      if (!res.ok || !json.manageUrl) throw new Error(json.error ?? `Gagal menyimpan jadwal (HTTP ${res.status})`);
       router.push(json.manageUrl + "?baru=1");
     } catch (err) {
-      setError((err as Error).message);
+      const e = err as Error;
+      setError(
+        e.name === "TimeoutError"
+          ? "Server tidak merespons dalam 45 detik. Kemungkinan server tidak bisa menghubungi Zoom — buka /api/health untuk diagnosa."
+          : e.name === "TypeError"
+            ? "Tidak bisa menghubungi server. Pastikan server masih berjalan."
+            : e.message,
+      );
       setSubmitting(false);
     }
   }
 
-  const blocked = preview?.status === "rejected" || preview?.status === "error";
+  // Tombol TIDAK dikunci berdasarkan preview: server tetap memvalidasi dan pesannya tampil di atas tombol.
+  const previewProblem = preview?.status === "rejected" || preview?.status === "error" ? preview.message : null;
 
   return (
-    <form onSubmit={onSubmit} className="mt-6 space-y-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+    <form method="post" action="/api/bookings" onSubmit={onSubmit} className="mt-6 space-y-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
       <div>
         <label htmlFor="title" className={label}>
           Nama meeting
@@ -151,7 +179,7 @@ export default function BookingForm(props: { defaultDate: string; minDate: strin
 
       <button
         type="submit"
-        disabled={submitting || blocked}
+        disabled={submitting}
         className="w-full rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-50"
       >
         {submitting ? "Membuat meeting di Zoom…" : "Simpan jadwal & dapatkan link"}

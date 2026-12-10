@@ -5,8 +5,8 @@ import type { Repo } from "./repo";
 import { localToEpoch } from "./time";
 import type { BookingRow, Role, SessionRow } from "./types";
 import type { NewBookingInput } from "./validation";
-import type { ZoomGateway } from "./zoom/gateway";
-import { buildMeetingPayload, roomNames } from "./zoom/payload";
+import { ZoomApiError, type ZoomGateway } from "./zoom/gateway";
+import { buildMeetingPayload, roomNames, type ZoomMeetingPayload } from "./zoom/payload";
 
 export class BookingError extends Error {
   constructor(
@@ -85,6 +85,18 @@ export class BookingService {
       endAt: s.endAt,
       breakoutCount: Math.max(0, this.repo.activeBookingsForSession(s.id).length - 1),
     }));
+  }
+  
+  private async upsertMeeting(session: SessionRow, payload: ZoomMeetingPayload) {
+    try {
+      await this.zoom.updateMeeting(session.zoomMeetingId, payload);
+      return null;
+    } catch (e) {
+      if (!(e instanceof ZoomApiError) || e.status !== 404) throw e;
+      console.warn(`[zoom] meeting ${session.zoomMeetingId} tidak ditemukan di Zoom, dibuat ulang`);
+      const m = await this.zoom.createMeeting(payload);
+      return { zoomMeetingId: m.id, joinUrl: m.joinUrl, passcode: m.passcode };
+    }
   }
 
   private plan(iv: Interval) {

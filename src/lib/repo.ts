@@ -75,6 +75,12 @@ export class Repo {
     this.db.prepare(`UPDATE sessions SET start_at=?, end_at=?, updated_at=? WHERE id=?`).run(startAt, endAt, Date.now(), id);
   }
 
+  replaceSessionMeeting(id: string, m: { zoomMeetingId: string; joinUrl: string; passcode: string | null }) {
+    this.db
+      .prepare(`UPDATE sessions SET zoom_meeting_id=?, join_url=?, passcode=?, updated_at=? WHERE id=?`)
+      .run(m.zoomMeetingId, m.joinUrl, m.passcode, Date.now(), id);
+  }
+
   cancelSession(id: string) {
     this.db.prepare(`UPDATE sessions SET status='cancelled', updated_at=? WHERE id=?`).run(Date.now(), id);
   }
