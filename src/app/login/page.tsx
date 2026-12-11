@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getAuthConfig, safeNextPath } from "@/lib/auth/config";
 import { getAuthState } from "@/lib/auth/server";
+import ContactItLink from "@/components/ContactITLink";
+import { getItContacts } from "@/lib/auth/contacts";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Masuk", robots: { index: false, follow: false } };
@@ -82,6 +84,9 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
             Masuk
           </button>
         </form>
+        <div className="mt-5 border-t border-slate-100 pt-4">
+          <ContactItLink contacts={getItContacts()} />
+        </div>
       </div>
     </div>
   );
