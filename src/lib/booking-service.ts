@@ -31,6 +31,14 @@ export type PreviewResult =
   | { status: "breakout"; hostTitle: string; hostOrganizer: string; hostContact: string; existingBreakouts: number }
   | { status: "rejected"; message: string };
 
+export interface PublicDetail {
+  booking: Omit<BookingRow, "participantEmails">;
+  session: Pick<SessionRow, "joinUrl" | "zoomMeetingId" | "passcode" | "startAt" | "endAt" | "status">;
+  roomName: string | null;
+  host: { id: string; title: string; organizerName: string; contact: string };
+  groups: { id: string; title: string; organizerName: string; contact: string; startAt: number; endAt: number; role: Role; roomName: string | null }[];
+}
+
 export interface ManageView {
   booking: BookingRow;
   session: SessionRow;
@@ -189,6 +197,44 @@ export class BookingService {
       }
       return { token, role: "breakout" as const };
     });
+  }
+
+  getPublicDetail(id: string): PublicDetail | null {
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+    const booking = this.repo.getBooking(id);
+    if (!booking) return null;
+    const session = this.repo.getSession(booking.sessionId)!;
+    const members = this.repo.activeBookingsForSession(session.id);
+    const [host, ...breakouts] = members.length ? members : [booking];
+    const names = roomNames(breakouts);
+    const roomOf = (bid: string) => {
+      const i = breakouts.findIndex((b) => b.id === bid);
+      return i >= 0 ? names[i] : null;
+    };
+    const { participantEmails, ...publicBooking } = booking; // email peserta tidak ditampilkan publik
+    return {
+      booking: publicBooking,
+      session: {
+        joinUrl: session.joinUrl,
+        zoomMeetingId: session.zoomMeetingId,
+        passcode: session.passcode,
+        startAt: session.startAt,
+        endAt: session.endAt,
+        status: session.status,
+      },
+      roomName: roomOf(booking.id),
+      host: { id: host.id, title: host.title, organizerName: host.organizerName, contact: host.contact },
+      groups: members.map((m) => ({
+        id: m.id,
+        title: m.title,
+        organizerName: m.organizerName,
+        contact: m.contact,
+        startAt: m.startAt,
+        endAt: m.endAt,
+        role: m.role,
+        roomName: roomOf(m.id),
+      })),
+    };
   }
 
   getByToken(token: string): ManageView | null {

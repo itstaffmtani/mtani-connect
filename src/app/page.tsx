@@ -200,15 +200,21 @@ function DayList({ items, tz }: { items: PublicBooking[]; tz: string }) {
 function MeetingCard({ b, tz, ended }: { b: PublicBooking; tz: string; ended: boolean }) {
   const isHost = b.role === "host";
   return (
+    // Seluruh kartu bisa diklik ke halaman detail (pola "stretched link": ::after milik judul
+    // menutupi kartu). Tombol Join diberi z-10 agar tetap langsung membuka Zoom.
     <article
       className={[
-        "rounded-xl border p-3",
-        isHost ? "border-brand-100 bg-brand-50/50" : "ml-3 border-amber-200 bg-amber-50/60",
+        "group relative rounded-xl border p-3 transition hover:shadow-md focus-within:ring-2 focus-within:ring-brand-500",
+        isHost ? "border-brand-100 bg-brand-50/50 hover:border-brand-300" : "ml-3 border-amber-200 bg-amber-50/60 hover:border-amber-400",
         ended ? "opacity-60" : "",
       ].join(" ")}
     >
       <div className="flex items-start justify-between gap-2">
-        <h3 className="font-semibold leading-snug text-slate-900">{b.title}</h3>
+        <h3 className="font-semibold leading-snug text-slate-900">
+          <Link href={`/meetings/${b.id}`} className="outline-none after:absolute after:inset-0 after:rounded-xl group-hover:underline">
+            {b.title}
+          </Link>
+        </h3>
         <span
           className={[
             "shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold",
@@ -240,21 +246,24 @@ function MeetingCard({ b, tz, ended }: { b: PublicBooking; tz: string; ended: bo
           </div>
         )}
       </dl>
-      {ended ? (
-        <p className="mt-3 text-xs font-medium text-slate-500">Meeting sudah selesai</p>
-      ) : (
-        <a
-          href={b.joinUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className={[
-            "mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold text-white shadow-sm transition",
-            isHost ? "bg-brand-600 hover:bg-brand-700" : "bg-amber-600 hover:bg-amber-700",
-          ].join(" ")}
-        >
-          Join meeting ↗
-        </a>
-      )}
+      <div className="mt-3 flex items-center gap-2">
+        <span className="flex-1 text-xs font-medium text-slate-500 group-hover:text-slate-800">
+          {ended ? "Meeting sudah selesai · lihat detail" : "Lihat detail →"}
+        </span>
+        {!ended && (
+          <a
+            href={b.joinUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={[
+              "relative z-10 inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold text-white shadow-sm transition",
+              isHost ? "bg-brand-600 hover:bg-brand-700" : "bg-amber-600 hover:bg-amber-700",
+            ].join(" ")}
+          >
+            Join ↗
+          </a>
+        )}
+      </div>
     </article>
   );
 }

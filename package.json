@@ -11,9 +11,11 @@
     "build": "next build",
     "start": "next start",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "hash-password": "node scripts/hash-password.mjs"
   },
   "dependencies": {
+    "@node-rs/argon2": "^2.2.2",
     "better-sqlite3": "^12.2.0",
     "date-fns": "^4.1.0",
     "date-fns-tz": "^3.2.0",
