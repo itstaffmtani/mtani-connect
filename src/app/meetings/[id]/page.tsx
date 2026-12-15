@@ -110,11 +110,11 @@ export default async function MeetingDetailPage({ params }: Props) {
                 </InfoRow>
               )}
               <InfoRow label="Meeting ID">
-                <span className="font-mono">{prettyMeetingId(session.zoomMeetingId)}</span>
+                <CopyField value={session.zoomMeetingId} display={prettyMeetingId(session.zoomMeetingId)} label="Meeting ID" variant="text" />
               </InfoRow>
               {session.passcode && (
                 <InfoRow label="Passcode">
-                  <span className="font-mono">{session.passcode}</span>
+                  <CopyField value={session.passcode} label="Passcode" variant="text" />
                 </InfoRow>
               )}
               <InfoRow label="Link join">

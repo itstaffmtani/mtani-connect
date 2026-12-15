@@ -7,6 +7,7 @@ import logo from "@/assets/mtani-connect.png";
 import Image from "next/image";
 
 import { getAuthState } from "@/lib/auth/server";
+import { COPY_SCRIPT } from "@/lib/copy-script";
 
 export const metadata: Metadata = {
   title: "MTani Connect",
@@ -67,6 +68,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           </div>
         </header>
         <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">{children}</main>
+        <script dangerouslySetInnerHTML={{ __html: COPY_SCRIPT }} />
       </body>
     </html>
   );

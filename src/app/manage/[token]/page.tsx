@@ -107,11 +107,11 @@ export default async function ManagePage({
                 <CopyField value={session.joinUrl} label="Link join" />
               </InfoRow>
               <InfoRow label="Meeting ID">
-                <span className="font-mono">{prettyMeetingId(session.zoomMeetingId)}</span>
+                <CopyField value={session.zoomMeetingId} display={prettyMeetingId(session.zoomMeetingId)} label="Meeting ID" variant="text" />
               </InfoRow>
               {session.passcode && (
                 <InfoRow label="Passcode">
-                  <span className="font-mono">{session.passcode}</span>
+                  <CopyField value={session.passcode} label="Passcode" variant="text" />
                 </InfoRow>
               )}
               {isHost && (
@@ -119,7 +119,7 @@ export default async function ManagePage({
                   {v.hostKey ? (
                     <>
                       <CopyField value={v.hostKey} label="Host key" variant="key" />
-                      <p className="mt-1 text-xs text-slate-500">Rahasia — jangan dibagikan ke grup.</p>
+                      <p className="mt-1 text-xs text-slate-500">Rahasia, jangan dibagikan ke grup.</p>
                     </>
                   ) : (
                     <span className="text-amber-700">Belum dikonfigurasi admin (ZOOM_HOST_KEY). Hubungi pemegang akun.</span>
