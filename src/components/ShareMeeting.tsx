@@ -4,11 +4,11 @@ import { whatsappUrl } from "@/lib/share";
 
 export default function ShareMeeting({ message, title }: { message: string; title: string }) {
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    <section data-copy-scope className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
       <h2 className="font-semibold text-slate-900">Bagikan ke grup</h2>
       <p className="mt-1 text-sm text-slate-600">Pesan undangan siap kirim. Host key tidak ikut dibagikan.</p>
 
-      <pre className="mt-3 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-lg border border-slate-200 bg-slate-50 p-3 font-sans text-[13px] leading-relaxed text-slate-700 select-all">
+      <pre data-copy-source className="mt-3 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-lg border border-slate-200 bg-slate-50 p-3 font-sans text-[13px] leading-relaxed text-slate-700 select-all">
         {message}
       </pre>
 
@@ -24,7 +24,7 @@ export default function ShareMeeting({ message, title }: { message: string; titl
           </svg>
           Kirim ke WhatsApp
         </a>
-        <CopyButton value={message} label="Salin pesan" />
+        <CopyButton value={message} label="Salin pesan" ariaLabel="Salin pesan undangan" variant="large" />
         <NativeShareButton title={title} text={message} />
       </div>
     </section>
